@@ -1,0 +1,263 @@
+.timer-page {
+  --timer-accent: var(--accent, #a995ff);
+  --timer-ring: var(--timer-accent);
+  display: grid;
+  min-height: min(100vh, 880px);
+  align-content: start;
+  justify-items: center;
+  gap: clamp(24px, 5vh, 48px);
+  padding: clamp(28px, 6vh, 64px) 20px 36px;
+  color: var(--text, #f2f1f7);
+}
+
+.timer-header {
+  max-width: 36rem;
+  text-align: center;
+}
+
+.timer-header h1 {
+  margin: 0;
+  font-size: clamp(1.7rem, 5vw, 2.5rem);
+  letter-spacing: -.035em;
+}
+
+.timer-header p {
+  margin: 10px 0 0;
+  color: var(--muted, #a5a2b3);
+  line-height: 1.5;
+}
+
+.timer-content {
+  display: flex;
+  width: min(100%, 440px);
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+}
+
+.timer-dial {
+  position: relative;
+  display: grid;
+  width: min(74vw, 340px);
+  aspect-ratio: 1;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.timer-dial:focus-visible {
+  outline: 3px solid var(--timer-ring);
+  outline-offset: 7px;
+}
+
+.timer-dial__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform: rotate(-90deg);
+}
+
+.timer-dial__track,
+.timer-dial__progress {
+  fill: none;
+  stroke-width: 8;
+}
+
+.timer-dial__track {
+  stroke: color-mix(in srgb, var(--timer-ring) 16%, var(--panel, #15141c));
+}
+
+.timer-dial__progress {
+  stroke: var(--timer-ring);
+  stroke-linecap: round;
+  transition: stroke-dasharray .15s linear, stroke .25s ease;
+}
+
+.timer-dial--warning {
+  --timer-ring: #f3b84b;
+}
+
+.timer-dial--danger {
+  --timer-ring: #f05f68;
+}
+
+.timer-dial__inner {
+  display: flex;
+  width: 83%;
+  height: 83%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid var(--border, #ffffff13);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--timer-ring) 12%, var(--panel, #15141c)), var(--panel, #15141c) 72%);
+  box-shadow: 0 16px 70px color-mix(in srgb, var(--timer-ring) 12%, transparent), inset 0 0 32px #00000012;
+}
+
+.timer-dial__time {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(2.4rem, 10vw, 4.1rem);
+  font-weight: 720;
+  letter-spacing: -.045em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.timer-dial__hint {
+  color: var(--muted, #a5a2b3);
+  font-size: .95rem;
+}
+
+.timer-controls {
+  display: flex;
+  width: min(100%, 360px);
+  gap: 12px;
+}
+
+.timer-control,
+.timer-use-time {
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1px solid var(--border, #ffffff13);
+  border-radius: 14px;
+  background: var(--panel-2, #1b1923);
+  color: var(--text, #f2f1f7);
+  font-weight: 650;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.timer-control {
+  flex: 1;
+}
+
+.timer-control--primary {
+  border-color: color-mix(in srgb, var(--timer-ring) 48%, transparent);
+  background: color-mix(in srgb, var(--timer-ring) 18%, var(--panel-2, #1b1923));
+}
+
+.timer-control:hover:not(:disabled),
+.timer-use-time:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.timer-counter {
+  margin: 0;
+  color: var(--muted, #a5a2b3);
+}
+
+.timer-counter strong {
+  margin-left: 5px;
+  color: var(--text, #f2f1f7);
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-use-time:disabled {
+  cursor: not-allowed;
+  opacity: .48;
+}
+
+.timer-status {
+  min-height: 1.5em;
+  margin: -10px 0 0;
+  color: var(--muted, #a5a2b3);
+  text-align: center;
+}
+
+@media (max-width: 420px) {
+  .timer-page {
+    gap: 28px;
+    padding-top: 32px;
+  }
+
+  .timer-dial {
+    width: min(80vw, 310px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timer-dial__progress {
+    transition: none;
+  }
+}
+
+.timer-hub {
+  width: min(1120px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 22px 0 40px;
+}
+
+.timer-mode-select {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.timer-mode-button {
+  min-height: 40px;
+  padding: 0 15px;
+  border: 1px solid var(--border, #ffffff13);
+  border-radius: 12px;
+  background: var(--panel, #15141c);
+  color: var(--muted, #a5a2b3);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.timer-mode-button:hover,
+.timer-mode-button.active {
+  border-color: color-mix(in srgb, var(--accent, #a995ff) 55%, transparent);
+  background: color-mix(in srgb, var(--accent, #a995ff) 15%, var(--panel, #15141c));
+  color: var(--text, #f2f1f7);
+}
+
+.timer-mode-button:focus-visible,
+.timer-duration input:focus-visible {
+  outline: 2px solid var(--accent, #a995ff);
+  outline-offset: 2px;
+}
+
+.timer-duration {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 18px auto 0;
+  color: var(--muted, #a5a2b3);
+  font-size: .9rem;
+}
+
+.timer-duration label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.timer-duration input {
+  width: 76px;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 1px solid var(--border, #ffffff13);
+  border-radius: 10px;
+  background: var(--panel, #15141c);
+  color: var(--text, #f2f1f7);
+  font: inherit;
+  text-align: center;
+}
+
+.timer-hub .timer-page {
+  min-height: 0;
+  padding-top: 24px;
+}

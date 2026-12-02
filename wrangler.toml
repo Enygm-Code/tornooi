@@ -1,0 +1,10 @@
+name = "tornooi"
+compatibility_date = "2026-11-19"
+pages_build_output_dir = "./dist"
+
+# This is the existing shared production database. Local setup commands always
+# use Wrangler's --local flag; never run schema setup against this database.
+[[d1_databases]]
+binding = "tournament"
+database_name = "tournament"
+database_id = "0e557785-3b80-45ae-b830-28ef94e12f49"

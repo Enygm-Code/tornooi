@@ -1,0 +1,188 @@
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #f2f1f7;
+  background: #0d0c12;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --bg: #0d0c12;
+  --panel: #15141c;
+  --panel-2: #1b1923;
+  --border: #ffffff13;
+  --text: #f2f1f7;
+  --muted: #a5a2b3;
+  --muted-2: #777487;
+  --accent: #a995ff;
+}
+
+:root[data-theme="the_zone"] {
+  --bg: #0d0c12;
+  --panel: #15141c;
+  --panel-2: #1b1923;
+  --border: #ffffff13;
+  --text: #f2f1f7;
+  --muted: #a5a2b3;
+  --muted-2: #777487;
+  --accent: #a995ff;
+}
+
+:root[data-theme="white"] {
+  --bg: #f6f7fa;
+  --panel: #ffffff;
+  --panel-2: #f0f1f5;
+  --border: #27213817;
+  --text: #282535;
+  --muted: #666477;
+  --muted-2: #8a8798;
+  --accent: #7455d9;
+}
+
+:root[data-theme="black"] {
+  --bg: #050506;
+  --panel: #101012;
+  --panel-2: #1b1b1e;
+  --border: #ffffff18;
+  --text: #f3f3f5;
+  --muted: #a0a0a6;
+  --muted-2: #74747c;
+  --accent: #b7a3ff;
+}
+
+:root[data-theme="retro_arcade"] {
+  --bg: #151024;
+  --panel: #1d1632;
+  --panel-2: #292044;
+  --border: #d3b9ff28;
+  --text: #fff3d4;
+  --muted: #c2b5dc;
+  --muted-2: #9281b3;
+  --accent: #ffce58;
+}
+
+:root[data-theme="spring"] {
+  --bg: #f4f8ef;
+  --panel: #ffffff;
+  --panel-2: #eef4e7;
+  --border: #31491d1a;
+  --text: #233321;
+  --muted: #586954;
+  --muted-2: #81907c;
+  --accent: #4a9b5b;
+}
+
+:root[data-theme="summer"] {
+  --bg: #fff9e9;
+  --panel: #ffffff;
+  --panel-2: #fff3d2;
+  --border: #6a4b151a;
+  --text: #342a1b;
+  --muted: #746348;
+  --muted-2: #97846a;
+  --accent: #db8c20;
+}
+
+:root[data-theme="autumn"] {
+  --bg: #1c1312;
+  --panel: #281a18;
+  --panel-2: #362320;
+  --border: #ffd8bc1c;
+  --text: #fff0e2;
+  --muted: #d0ae99;
+  --muted-2: #9f7d6b;
+  --accent: #e68745;
+}
+
+:root[data-theme="winter"] {
+  --bg: #101821;
+  --panel: #18232e;
+  --panel-2: #202f3d;
+  --border: #d7edff1a;
+  --text: #edf7ff;
+  --muted: #a7bfd1;
+  --muted-2: #7892a7;
+  --accent: #68c9e8;
+}
+
+:root[data-theme="valentine"] {
+  --bg: #1c1018;
+  --panel: #281622;
+  --panel-2: #38202f;
+  --border: #ffc7df20;
+  --text: #fff0f7;
+  --muted: #d4a9bd;
+  --muted-2: #a67d91;
+  --accent: #f27baa;
+}
+
+:root[data-theme="halloween"] {
+  --bg: #17110b;
+  --panel: #21180e;
+  --panel-2: #302112;
+  --border: #ffcb7a20;
+  --text: #fff2dd;
+  --muted: #c9b394;
+  --muted-2: #9c8565;
+  --accent: #ff9a32;
+}
+
+:root[data-theme="christmas"] {
+  --bg: #0e1714;
+  --panel: #14211b;
+  --panel-2: #1d2e25;
+  --border: #c9ffd820;
+  --text: #effff1;
+  --muted: #b3cdb8;
+  --muted-2: #809d86;
+  --accent: #53d78d;
+}
+
+:root[data-theme="easter"] {
+  --bg: #f7f5eb;
+  --panel: #ffffff;
+  --panel-2: #f0eedf;
+  --border: #51451e1a;
+  --text: #332c22;
+  --muted: #726753;
+  --muted-2: #968b75;
+  --accent: #9c6ebd;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  min-height: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
+}
