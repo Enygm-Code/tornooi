@@ -36,4 +36,4 @@ This file records choices made where the rebuild spec left room. None of them ch
 - **Admin score entry in Draft.** On the admin route, an admin can enter scores while the tournament is still a Draft. Players can enter scores only after publishing, and the server enforces this.
 - **Comment cooldown.** The 30-second wait is also kept on the device, so it survives a page reload.
 - **Profile "rounds played".** This counts the rounds where the player's group is confirmed and the player has a result, out of all rounds that are not cancelled.
-- **Bundle size.** The app is one bundle of about 1 MB, 290 kB gzipped, mostly because of the charts. Splitting admin and TV into separate chunks would make it smaller.
+- **Bundle size.** The admin area, the TV screen and the profile page load as separate chunks. The profile page holds the charts library. The player bundle is about 470 kB, 140 kB gzipped.

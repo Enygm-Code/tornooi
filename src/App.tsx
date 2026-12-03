@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { api, ApiError, SESSION_EXPIRED_EVENT } from './lib/api'
 import type { SessionStatus } from './shared/model'
@@ -10,23 +10,20 @@ import StandingsPage from './pages/player/StandingsPage'
 import OverviewPage from './pages/player/OverviewPage'
 import JokersPage from './pages/player/JokersPage'
 import CommentsPage from './pages/player/CommentsPage'
-import ProfilePage from './pages/player/ProfilePage'
 import AchievementsPage from './pages/player/AchievementsPage'
 import TimerPage from './pages/player/TimerPage'
 import ScorePage from './pages/ScorePage'
 import AdminLogin from './pages/admin/AdminLogin'
-import AdminShell from './pages/admin/AdminShell'
-import Dashboard from './pages/admin/Dashboard'
-import TournamentPage from './pages/admin/TournamentPage'
-import GameTypesPage from './pages/admin/GameTypesPage'
-import AdminJokersPage from './pages/admin/AdminJokersPage'
-import ReportsPage from './pages/admin/ReportsPage'
-import AdminAchievementsPage from './pages/admin/AdminAchievementsPage'
-import PodiumPage from './pages/admin/PodiumPage'
-import SettingsPage from './pages/admin/SettingsPage'
-import TablesPage from './pages/admin/TablesPage'
-import TvPage from './pages/tv/TvPage'
 import NotFoundPage from './pages/player/NotFoundPage'
+
+// Admin, TV and the profile (charts) load as separate chunks.
+const AdminRoutes = lazy(() => import('./pages/admin/AdminRoutes'))
+const TvPage = lazy(() => import('./pages/tv/TvPage'))
+const ProfilePage = lazy(() => import('./pages/player/ProfilePage'))
+
+function Loading() {
+  return <p className="muted" style={{ padding: '2rem', textAlign: 'center' }}>…</p>
+}
 import './styles/base.css'
 
 export default function App() {
@@ -105,7 +102,14 @@ function PlayerRoot() {
           <Route path="overview" element={<OverviewPage />} />
           <Route path="jokers" element={<JokersPage />} />
           <Route path="comments" element={<CommentsPage />} />
-          <Route path="profile" element={<ProfilePage />} />
+          <Route
+            path="profile"
+            element={
+              <Suspense fallback={<Loading />}>
+                <ProfilePage />
+              </Suspense>
+            }
+          />
           <Route path="achievements" element={<AchievementsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
@@ -122,22 +126,9 @@ function AdminRoot() {
         <AdminLogin />
       ) : (
         <DataProvider intervalMs={15_000}>
-          <Routes>
-            <Route element={<AdminShell />}>
-              <Route index element={<Dashboard />} />
-              <Route path="tournament" element={<TournamentPage />} />
-              <Route path="tournament/:tab" element={<TournamentPage />} />
-              <Route path="score/:roundId/:groupId" element={<ScorePage />} />
-              <Route path="game-types" element={<GameTypesPage />} />
-              <Route path="jokers" element={<AdminJokersPage />} />
-              <Route path="reports" element={<ReportsPage />} />
-              <Route path="achievements" element={<AdminAchievementsPage />} />
-              <Route path="podium" element={<PodiumPage />} />
-              <Route path="settings" element={<SettingsPage />} />
-              <Route path="tables" element={<TablesPage />} />
-              <Route path="*" element={<Dashboard />} />
-            </Route>
-          </Routes>
+          <Suspense fallback={<Loading />}>
+            <AdminRoutes />
+          </Suspense>
         </DataProvider>
       )}
     </LanguageProvider>
@@ -148,7 +139,9 @@ function TvRoot() {
   return (
     <LanguageProvider lang="en">
       <DataProvider intervalMs={8_000}>
-        <TvPage />
+        <Suspense fallback={<Loading />}>
+          <TvPage />
+        </Suspense>
       </DataProvider>
     </LanguageProvider>
   )
