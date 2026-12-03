@@ -1,0 +1,97 @@
+/* Round info card, cross-table, score entry and timers. */
+.contents { display: contents; }
+
+/* ---------- round info */
+.round-info { display: flex; flex-direction: column; gap: 12px; }
+.round-info-title { font-size: 1.1rem; }
+.round-info h4 { margin: 0 0 6px; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.round-info-list { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 6px 14px; margin: 0; }
+.round-info-list dt { color: var(--muted); font-size: 0.88rem; }
+.round-info-list dd { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.round-info-list dd .pill { align-self: flex-start; }
+.round-info-desc { color: var(--muted); font-size: 0.88rem; }
+.round-info-notes p { white-space: pre-wrap; }
+.round-info-bullets { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+@media (max-width: 480px) {
+  .round-info-list { grid-template-columns: 1fr; }
+  .round-info-list dt { margin-top: 6px; }
+}
+
+/* ---------- cross-table */
+.cross-filters { margin-bottom: 10px; align-items: flex-end; }
+.cross-filters .field { min-width: 170px; }
+.cross-table td { vertical-align: top; }
+.cross-table th:nth-child(n + 3), .cross-table td.cross-cell { min-width: 220px; }
+.cross-num { font-weight: 800; font-size: 1.2rem; text-align: center; }
+.cross-general { min-width: 200px; }
+.cross-gt { gap: 6px; flex-wrap: nowrap; }
+.cross-cell { display: table-cell; }
+.cross-cell-click { cursor: pointer; }
+.cross-cell-click:hover, .cross-cell-click:focus-visible { background: var(--panel-2); outline-offset: -3px; }
+.cross-cell-head { margin-bottom: 6px; }
+.cross-lines { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 0.86rem; }
+.cross-lines li { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.cross-who { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.cross-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cross-value { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cross-dummy { color: var(--muted); font-style: italic; }
+.cross-table .progress { height: 5px; }
+
+/* ---------- score entry */
+.score-page { max-width: 980px; }
+.score-back { font-weight: 600; text-decoration: none; }
+.score-header { display: flex; flex-direction: column; gap: 8px; }
+.score-meta { font-size: 0.92rem; }
+.score-notes { white-space: pre-wrap; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--panel-2); border-radius: 6px; }
+.score-table td { vertical-align: top; }
+.score-joker { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; font-size: 0.82rem; font-weight: 700; color: var(--joker); }
+.score-who { gap: 6px; flex-wrap: nowrap; }
+.score-input { display: flex; flex-direction: column; gap: 3px; min-width: 150px; }
+.score-input input { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.score-input input[aria-invalid='true'] { border-color: var(--bad); }
+.time-fields { display: flex; align-items: center; gap: 4px; }
+.time-fields input { width: 64px; text-align: center; }
+.score-dummies { margin-top: 10px; }
+.score-progress { display: flex; flex-direction: column; gap: 5px; margin-top: 12px; }
+.score-admin { display: flex; flex-direction: column; gap: 10px; }
+.score-jump { gap: 6px; }
+.score-confirm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.score-confirm-list li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; background: var(--panel-2); border-radius: 8px; }
+.score-success { position: fixed; inset: 0; z-index: 1500; display: grid; place-items: center; background: #000a; animation: fade-in 0.15s ease; }
+.score-success-card { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; color: #fff; padding: 20px; }
+.score-success-check {
+  display: grid; place-items: center; width: 140px; height: 140px; border-radius: 50%;
+  background: #16a34a; color: #fff; font-size: 84px; font-weight: 900;
+  box-shadow: 0 0 0 10px #16a34a44, 0 20px 60px #0008;
+  animation: success-pop 0.55s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.score-success-card h2 { font-size: 1.8rem; animation: fade-in 0.4s 0.25s both; }
+.score-success-card p { animation: fade-in 0.4s 0.4s both; }
+@keyframes success-pop { 0% { transform: scale(0.2); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+/* ---------- timers */
+.timer-page { max-width: 640px; margin: 0 auto; }
+.timer-card { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.timer-dial {
+  position: relative; width: min(82vw, 340px); aspect-ratio: 1; border-radius: 50%; border: 0; padding: 0;
+  background: radial-gradient(circle at 50% 40%, var(--panel-2), var(--panel)); color: var(--text);
+  cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent; box-shadow: var(--shadow);
+}
+.timer-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.timer-ring-track { fill: none; stroke: var(--border); stroke-width: 14; }
+.timer-ring-progress { fill: none; stroke: var(--accent); stroke-width: 14; stroke-linecap: round; transition: stroke 0.3s; }
+.timer-dial-warn .timer-ring-progress { stroke: #f97316; }
+.timer-dial-danger .timer-ring-progress { stroke: #ef4444; }
+.timer-dial-inner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.timer-time { font-size: clamp(3rem, 15vw, 4.6rem); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.timer-hint { font-size: 0.95rem; color: var(--muted); font-weight: 650; }
+.timer-dial-flash { animation: timer-flash 0.3s ease 3; }
+.timer-dial-flash .timer-hint { color: var(--accent-2); font-size: 1.6rem; font-weight: 900; }
+@keyframes timer-flash { 50% { background: var(--accent-2); color: #fff; } }
+.timer-counter { font-weight: 700; }
+.timer-alert { font-size: 1.4rem; font-weight: 900; color: var(--bad); }
+.timer-controls { justify-content: center; }
+.timer-use { width: 100%; border-top: 1px solid var(--border); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.timer-use .row { justify-content: center; align-items: flex-end; }
+.timer-use-select { min-width: 220px; text-align: left; }
