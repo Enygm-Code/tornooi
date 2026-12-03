@@ -46,6 +46,7 @@ export const EMPTY_SNAPSHOT: StateSnapshot = {
   roundGroups: [],
   results: [],
   jokers: [],
+  commentsEnabled: false,
   comments: [],
   achievements: [],
   tables: [],
