@@ -397,8 +397,8 @@ app.put('/api/players/:playerId/jokers', async (context) => {
     const round = roundById.get(roundId)
     if (!round) continue
     const reason = jokerBlockReason(s, playerId, round)
-    // Removing a Joker from a cancelled round or a round without Jokers is always allowed.
-    if (reason && (added.includes(roundId) || reason === 'started' || reason === 'need_team')) {
+    // Removing a Joker is allowed unless the round has already started for the player.
+    if (reason && (added.includes(roundId) || reason === 'started')) {
       return context.json({ error: `Round ${round.roundNumber} ${JOKER_REASON_TEXT[reason]}.` }, 409)
     }
   }
