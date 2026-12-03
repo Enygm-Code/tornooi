@@ -12,7 +12,10 @@
     "lint": "oxlint src functions",
     "preview": "vite preview",
     "pages:dev": "wrangler pages dev dist --port 8788",
-    "db:setup": "node scripts/setup-local-db.mjs --local"
+    "db:setup": "node scripts/setup-local-db.mjs --local",
+    "db:seed": "node scripts/seed-local.mjs --local",
+    "test:api": "node scripts/api-test.mjs",
+    "make:icon": "node scripts/make-icon.mjs"
   },
   "dependencies": {
     "hono": "^4.13.23",
