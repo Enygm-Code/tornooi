@@ -13,7 +13,9 @@ import {
 } from './auth'
 import phase2Routes from './phase2'
 import gameplayRoutes from './gameplay'
-import { buildStandings } from './standings'
+import extraRoutes from './routes'
+import { afterChange, runAfterResponse } from './background'
+import { loadSnapshot, visibleSnapshot } from './snapshot'
 import type { ApiVariables, D1Database, Env } from './types'
 
 type AppEnv = { Bindings: Env; Variables: ApiVariables }
@@ -57,79 +59,6 @@ interface TournamentRow {
   comments_enabled: number
 }
 
-interface PlayerRow {
-  id: number
-  name: string
-  icon_key: string | null
-}
-
-interface TeamRow {
-  id: number
-  team_name: string
-  color_hex: string
-  icon_key: string
-  is_dummy: number
-}
-
-interface MemberRow extends PlayerRow {
-  team_id: number
-}
-
-interface GroupRow {
-  id: number
-  group_name: string
-  sort_order: number
-}
-
-interface GroupTeamRow {
-  group_id: number
-  team_id: number
-}
-
-interface RoundRow {
-  id: number
-  round_number: number
-  game_type_name_snapshot: string
-  rule_kind_snapshot: string
-  table_name_snapshot: string
-  play_type_snapshot: 'single' | 'duo'
-  table_game_setup_snapshot: 'one_player' | 'two_player' | 'four_player'
-  measurement_snapshot: 'score' | 'time'
-  winning_method_snapshot: 'highest' | 'lowest' | 'closest'
-  target_score: number | null
-  joker_eligible: number
-  status: 'active' | 'cancelled'
-  notes: string
-}
-
-interface RoundGroupRow {
-  round_id: number
-  group_id: number
-  group_name: string
-  status: 'not_started' | 'in_progress' | 'confirmed' | 'cancelled'
-  entered_count: number
-  participant_count: number
-}
-
-interface LibraryTableRow {
-  id: number
-  table_name: string
-  is_active: number
-}
-
-interface GameTypeRow {
-  id: number
-  name: string
-  rule_kind: string
-  is_active: number
-}
-
-interface CommentRow {
-  id: number
-  body: string
-  created_at: string
-}
-
 function isRecord(value: unknown): value is JsonBody {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -168,20 +97,6 @@ async function readJson(context: ApiContext): Promise<BodyResult> {
   }
 }
 
-function emptyState() {
-  return {
-    tournament: null,
-    players: [],
-    teams: [],
-    groups: [],
-    rounds: [],
-    tables: [],
-    gameTypes: [],
-    comments: [],
-    standings: { allround: [], bestSingle: [], bestTeam: [] },
-  }
-}
-
 function publicTournament(row: TournamentRow) {
   return {
     id: row.id,
@@ -193,16 +108,6 @@ function publicTournament(row: TournamentRow) {
     nextRoundNumber: row.next_round_number,
     commentsEnabled: Boolean(row.comments_enabled),
   }
-}
-
-async function all<T>(
-  db: D1Database,
-  sql: string,
-  ...bindings: unknown[]
-): Promise<T[]> {
-  const result = await db.prepare(sql).bind(...bindings).all<T>()
-  if (!result.success) throw new Error('Database query failed')
-  return result.results ?? []
 }
 
 async function one<T>(
@@ -257,198 +162,6 @@ async function loginRateLimit(context: ApiContext, scope: 'event' | 'admin'): Pr
   )
 }
 
-async function readState(db: D1Database, tournament: TournamentRow) {
-  const tournamentId = tournament.id
-  const playerRows = await all<PlayerRow>(
-    db,
-    `SELECT id, name, icon_key
-       FROM players
-      WHERE tournament_id = ?
-      ORDER BY name COLLATE NOCASE, id`,
-    tournamentId,
-  )
-  const teamRows = await all<TeamRow>(
-    db,
-    `SELECT id, team_name, color_hex, icon_key, is_dummy
-       FROM teams
-      WHERE tournament_id = ?
-      ORDER BY team_name COLLATE NOCASE, id`,
-    tournamentId,
-  )
-  const memberRows = await all<MemberRow>(
-    db,
-    `SELECT tm.team_id, p.id, p.name, p.icon_key
-       FROM team_members tm
-       JOIN players p ON p.id = tm.player_id
-      WHERE tm.tournament_id = ?
-      ORDER BY tm.team_id, tm.member_slot`,
-    tournamentId,
-  )
-  const players = playerRows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    iconKey: row.icon_key,
-  }))
-  const membersByTeam = new Map<number, typeof players>()
-  for (const row of memberRows) {
-    const members = membersByTeam.get(row.team_id) ?? []
-    members.push({ id: row.id, name: row.name, iconKey: row.icon_key })
-    membersByTeam.set(row.team_id, members)
-  }
-  const teams = teamRows.map((row) => ({
-    id: row.id,
-    name: row.team_name,
-    colorHex: row.color_hex,
-    iconKey: row.icon_key,
-    isDummy: Boolean(row.is_dummy),
-    members: membersByTeam.get(row.id) ?? [],
-  }))
-  const teamsById = new Map(teams.map((team) => [team.id, team]))
-
-  const groupRows = await all<GroupRow>(
-    db,
-    `SELECT id, group_name, sort_order
-       FROM tournament_groups
-      WHERE tournament_id = ?
-      ORDER BY sort_order, id`,
-    tournamentId,
-  )
-  const groupTeamRows = await all<GroupTeamRow>(
-    db,
-    `SELECT group_id, team_id
-       FROM group_teams
-      WHERE tournament_id = ?
-      ORDER BY group_id, sort_order, id`,
-    tournamentId,
-  )
-  const teamsByGroup = new Map<number, typeof teams>()
-  for (const row of groupTeamRows) {
-    const team = teamsById.get(row.team_id)
-    if (!team) continue
-    const groupTeams = teamsByGroup.get(row.group_id) ?? []
-    groupTeams.push(team)
-    teamsByGroup.set(row.group_id, groupTeams)
-  }
-  const groups = groupRows.map((row) => ({
-    id: row.id,
-    name: row.group_name,
-    sortOrder: row.sort_order,
-    teams: teamsByGroup.get(row.id) ?? [],
-  }))
-
-  const roundRows = await all<RoundRow>(
-    db,
-    `SELECT id, round_number, game_type_name_snapshot, rule_kind_snapshot,
-            table_name_snapshot, play_type_snapshot, table_game_setup_snapshot,
-            measurement_snapshot, winning_method_snapshot,             target_score, joker_eligible, status, notes
-       FROM rounds
-      WHERE tournament_id = ?
-      ORDER BY round_number, id`,
-    tournamentId,
-  )
-  const roundGroupRows = await all<RoundGroupRow>(
-    db,
-    `SELECT rgs.round_id, g.id AS group_id, g.group_name, rgs.status,
-            (SELECT COUNT(*) FROM results res
-              WHERE res.round_id = rgs.round_id AND res.group_id = rgs.group_id) AS entered_count,
-            CASE WHEN r.play_type_snapshot = 'duo' THEN
-              (SELECT COUNT(*)
-                 FROM group_teams gt
-                 JOIN teams tm ON tm.id = gt.team_id AND tm.is_dummy = 0
-                WHERE gt.group_id = rgs.group_id
-                  AND (SELECT COUNT(*) FROM team_members m WHERE m.team_id = tm.id) = 2)
-            ELSE
-              (SELECT COUNT(DISTINCT m.player_id)
-                 FROM group_teams gt
-                 JOIN team_members m ON m.team_id = gt.team_id
-                WHERE gt.group_id = rgs.group_id)
-            END AS participant_count
-       FROM round_group_status rgs
-       JOIN rounds r ON r.id = rgs.round_id
-       JOIN tournament_groups g ON g.id = rgs.group_id
-      WHERE rgs.tournament_id = ?
-      ORDER BY g.sort_order, g.id`,
-    tournamentId,
-  )
-  const groupsByRound = new Map<number, RoundGroupRow[]>()
-  for (const row of roundGroupRows) {
-    const roundGroups = groupsByRound.get(row.round_id) ?? []
-    roundGroups.push(row)
-    groupsByRound.set(row.round_id, roundGroups)
-  }
-  const rounds = roundRows.map((row) => ({
-    id: row.id,
-    roundNumber: row.round_number,
-    gameTypeName: row.game_type_name_snapshot,
-    ruleKind: row.rule_kind_snapshot,
-    tableName: row.table_name_snapshot,
-    playType: row.play_type_snapshot,
-    tableGameSetup: row.table_game_setup_snapshot,
-    measurement: row.measurement_snapshot,
-    winningMethod: row.winning_method_snapshot,
-    targetScore: row.target_score,
-    jokerEligible: Boolean(row.joker_eligible),
-    status: row.status,
-    notes: row.notes,
-    groups: (groupsByRound.get(row.id) ?? []).map((group) => ({
-      groupId: group.group_id,
-      groupName: group.group_name,
-      status: group.status,
-      enteredCount: group.entered_count,
-      participantCount: group.participant_count,
-    })),
-  }))
-
-  const [tableRows, gameTypeRows, commentRows, standings] = await Promise.all([
-    all<LibraryTableRow>(
-      db,
-      `SELECT id, table_name, is_active FROM tables_library
-        ORDER BY table_name COLLATE NOCASE, id`,
-    ),
-    all<GameTypeRow>(
-      db,
-      `SELECT id, name, rule_kind, is_active FROM game_types
-        ORDER BY name COLLATE NOCASE, id`,
-    ),
-    tournament.comments_enabled
-      ? all<CommentRow>(
-          db,
-          `SELECT id, body, created_at FROM comments
-            WHERE tournament_id = ?
-            ORDER BY created_at DESC, id DESC
-            LIMIT 200`,
-          tournamentId,
-        )
-      : Promise.resolve([] as CommentRow[]),
-    buildStandings(db, tournamentId),
-  ])
-
-  return {
-    tournament: publicTournament(tournament),
-    players,
-    teams,
-    groups,
-    rounds,
-    tables: tableRows.map((row) => ({
-      id: row.id,
-      name: row.table_name,
-      isActive: Boolean(row.is_active),
-    })),
-    gameTypes: gameTypeRows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      ruleKind: row.rule_kind,
-      isActive: Boolean(row.is_active),
-    })),
-    comments: commentRows.map((row) => ({
-      id: row.id,
-      body: row.body,
-      createdAt: row.created_at,
-    })),
-    standings,
-  }
-}
-
 function toCryptoBuffer(bytes: Uint8Array): ArrayBuffer {
   const buffer = new ArrayBuffer(bytes.byteLength)
   new Uint8Array(buffer).set(bytes)
@@ -469,10 +182,11 @@ function matchesIfNoneMatch(value: string | undefined, etag: string): boolean {
   })
 }
 
-async function stateResponse(context: ApiContext, state: unknown): Promise<Response> {
+async function stateResponse(context: ApiContext, state: { serverTime: string }): Promise<Response> {
+  // serverTime is left out of the ETag so unchanged data answers 304.
   const digest = await crypto.subtle.digest(
     'SHA-256',
-    toCryptoBuffer(encoder.encode(JSON.stringify(state))),
+    toCryptoBuffer(encoder.encode(JSON.stringify({ ...state, serverTime: '' }))),
   )
   const etag = `"${base64Url(new Uint8Array(digest))}"`
   context.header('ETag', etag)
@@ -482,22 +196,6 @@ async function stateResponse(context: ApiContext, state: unknown): Promise<Respo
     return context.body(null, 304)
   }
   return context.json(state)
-}
-
-async function publicDraftComments(db: D1Database, tournament: TournamentRow) {
-  const rows = await all<CommentRow>(
-    db,
-    `SELECT id, body, created_at FROM comments
-      WHERE tournament_id = ?
-      ORDER BY created_at DESC, id DESC
-      LIMIT 200`,
-    tournament.id,
-  )
-  return rows.map((row) => ({
-    id: row.id,
-    body: row.body,
-    createdAt: row.created_at,
-  }))
 }
 
 app.use('*', async (context, next) => {
@@ -602,18 +300,9 @@ app.post('/api/auth/admin/logout', async (context) => {
 })
 
 app.get('/api/state', async (context) => {
-  const tournament = await getTournament(context.env.tournament)
-  if (!tournament) {
-    return stateResponse(context, emptyState())
-  }
-  if (tournament.status === 'draft' && !context.get('adminAuthenticated')) {
-    const comments =
-      tournament.comments_enabled === 1
-        ? await publicDraftComments(context.env.tournament, tournament)
-        : []
-    return stateResponse(context, { ...emptyState(), comments })
-  }
-  return stateResponse(context, await readState(context.env.tournament, tournament))
+  const admin = context.get('adminAuthenticated')
+  const snapshot = await loadSnapshot(context.env.tournament, { admin, env: context.env })
+  return stateResponse(context, visibleSnapshot(snapshot, admin))
 })
 
 app.post('/api/tournament', async (context) => {
@@ -665,7 +354,7 @@ app.post('/api/tournament', async (context) => {
   ])
   const tournament = await getTournament(context.env.tournament)
   if (!tournament) throw new Error('Tournament creation did not produce a row')
-  return context.json(await readState(context.env.tournament, tournament), 201)
+  return context.json({ ok: true, id: tournament.id }, 201)
 })
 
 app.patch('/api/tournament', async (context) => {
@@ -772,6 +461,20 @@ app.patch('/api/tournament/jokers', async (context) => {
 
   const tournament = await getTournament(context.env.tournament)
   if (!tournament) return context.json({ error: 'No tournament exists.' }, 404)
+  if (Object.hasOwn(parsed.body, 'maxJokersPerPlayer')) {
+    const highest = await one<{ highest: number | null }>(
+      context.env.tournament,
+      `SELECT MAX(cnt) AS highest FROM
+         (SELECT COUNT(*) AS cnt FROM joker_allocations WHERE tournament_id = ? GROUP BY player_id)`,
+      tournament.id,
+    )
+    if ((parsed.body.maxJokersPerPlayer as number) < (highest?.highest ?? 0)) {
+      return context.json(
+        { error: `A player already has ${highest?.highest} Jokers allocated; the maximum can't be lower.` },
+        409,
+      )
+    }
+  }
   const assignments: string[] = []
   const bindings: unknown[] = []
   if (Object.hasOwn(parsed.body, 'jokerAllocationOpen')) {
@@ -791,6 +494,7 @@ app.patch('/api/tournament/jokers', async (context) => {
   if (!result.success) throw new Error('Unable to update Joker settings')
   const updated = await getTournament(context.env.tournament)
   if (!updated) throw new Error('Updated tournament could not be read')
+  await runAfterResponse(context, () => afterChange(context, context.env.tournament))
   return context.json({
     jokerAllocationOpen: Boolean(updated.joker_allocation_open),
     maxJokersPerPlayer: updated.max_jokers_per_player,
@@ -902,6 +606,7 @@ app.post('/api/tournament/publish', async (context) => {
       409,
     )
   }
+  await runAfterResponse(context, () => afterChange(context, context.env.tournament, { reevaluateQueue: true }))
   const published = await getTournament(context.env.tournament)
   if (!published) throw new Error('Tournament publish did not produce a row')
   return context.json({ tournament: publicTournament(published) })
@@ -966,6 +671,7 @@ app.delete('/api/tournament', async (context) => {
 })
 
 app.route('/', phase2Routes)
+app.route('/', extraRoutes)
 app.route('/', gameplayRoutes)
 
 app.notFound((context) => context.json({ error: 'API route not found.' }, 404))

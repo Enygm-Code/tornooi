@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono'
 import type { ApiVariables, D1Database, Env } from './types'
-import { recomputeAndPersistAchievements } from './achievements'
+import { afterChange, runAfterResponse } from './background'
 
 type AppEnv = { Bindings: Env; Variables: ApiVariables }
 type ApiContext = Context<AppEnv>
@@ -524,6 +524,7 @@ app.patch('/api/players/:id', async (context) => {
   )
   const updated = await getPlayer(context.env.tournament, tournament.id, playerId)
   if (!updated) throw new Error('Updated player could not be read')
+  await runAfterResponse(context, () => afterChange(context, context.env.tournament))
   return context.json({ player: publicPlayer(updated) })
 })
 
@@ -917,12 +918,15 @@ async function validateGroupTeams(
   tournamentId: number,
   groupId: number | null,
   value: unknown,
-): Promise<{ ids: [number, number] } | { error: string }> {
-  if (!Array.isArray(value) || value.length !== 2 || !value.every(validId)) {
-    return { error: 'Assign exactly two team ids to a group.' }
+): Promise<{ ids: number[]; moved: number[] } | { error: string }> {
+  // A group holds 0–2 teams; a team assigned elsewhere is moved out of its old group.
+  if (value === undefined) return { ids: [], moved: [] }
+  if (!Array.isArray(value) || value.length > 2 || !value.every(validId)) {
+    return { error: 'Assign at most two team ids to a group.' }
   }
-  const ids = value as [number, number]
-  if (ids[0] === ids[1]) return { error: 'A team can only occupy one group slot.' }
+  const ids = value as number[]
+  if (new Set(ids).size !== ids.length) return { error: 'A team can only occupy one group slot.' }
+  if (ids.length === 0) return { ids, moved: [] }
   const placeholders = ids.map(() => '?').join(',')
   const rows = await all<{ id: number }>(
     db,
@@ -930,7 +934,7 @@ async function validateGroupTeams(
     tournamentId,
     ...ids,
   )
-  if (rows.length !== 2) return { error: 'Both teams must belong to this tournament.' }
+  if (rows.length !== ids.length) return { error: 'Every team must belong to this tournament.' }
   const assignments = await all<{ team_id: number; group_id: number }>(
     db,
     `SELECT team_id, group_id FROM group_teams
@@ -941,10 +945,13 @@ async function validateGroupTeams(
     groupId,
     groupId,
   )
-  if (assignments.length > 0) {
-    return { error: 'A team can belong to only one group.' }
-  }
-  return { ids }
+  return { ids, moved: assignments.map((row) => row.team_id) }
+}
+
+function moveOutStatements(db: D1Database, tournamentId: number, teamIds: number[]) {
+  return teamIds.map((teamId) =>
+    db.prepare('DELETE FROM group_teams WHERE tournament_id = ? AND team_id = ?').bind(tournamentId, teamId),
+  )
 }
 
 async function getGroup(db: D1Database, tournamentId: number, groupId: number) {
@@ -1038,6 +1045,7 @@ app.post('/api/groups', async (context) => {
          VALUES (?, ?, ?, ?, ?)`,
       )
       .bind(tournament.id, name, currentOrder?.next_order ?? 0, now, now),
+    ...moveOutStatements(context.env.tournament, tournament.id, assignment.moved),
     ...assignment.ids.map((teamId, index) =>
       context.env.tournament
         .prepare(
@@ -1073,6 +1081,7 @@ app.post('/api/groups', async (context) => {
     name,
   )
   if (!group) throw new Error('Created group could not be read')
+  await runAfterResponse(context, () => afterChange(context, context.env.tournament, { reevaluateQueue: true }))
   return context.json(
     { group: await getGroup(context.env.tournament, tournament.id, group.id) },
     201,
@@ -1116,6 +1125,7 @@ app.patch('/api/groups/:id', async (context) => {
   }
 
   let teamIds = current.teams.map((team) => team.id)
+  let moved: number[] = []
   if (Object.hasOwn(parsed.body, 'teamIds')) {
     const assignment = await validateGroupTeams(
       context.env.tournament,
@@ -1125,6 +1135,7 @@ app.patch('/api/groups/:id', async (context) => {
     )
     if ('error' in assignment) return context.json({ error: assignment.error }, 400)
     teamIds = assignment.ids
+    moved = assignment.moved
   }
   const assignmentsChanged =
     teamIds.length !== current.teams.length ||
@@ -1150,6 +1161,7 @@ app.patch('/api/groups/:id', async (context) => {
       context.env.tournament
         .prepare('DELETE FROM group_teams WHERE tournament_id = ? AND group_id = ?')
         .bind(tournament.id, groupId),
+      ...moveOutStatements(context.env.tournament, tournament.id, moved),
       ...teamIds.map((teamId, index) =>
         context.env.tournament
           .prepare(
@@ -1161,6 +1173,9 @@ app.patch('/api/groups/:id', async (context) => {
     )
   }
   await batch(context.env.tournament, statements)
+  if (assignmentsChanged) {
+    await runAfterResponse(context, () => afterChange(context, context.env.tournament, { reevaluateQueue: true }))
+  }
   return context.json({ group: await getGroup(context.env.tournament, tournament.id, groupId) })
 })
 
@@ -1198,6 +1213,7 @@ app.delete('/api/groups/:id', async (context) => {
     tournament.id,
     groupId,
   )
+  await runAfterResponse(context, () => afterChange(context, context.env.tournament, { reevaluateQueue: true }))
   return context.json({
     deleted: true,
     impact: { resultsDeleted: results?.count ?? 0, roundStatusesDeleted: rounds?.count ?? 0 },
@@ -2162,6 +2178,7 @@ app.post('/api/rounds', async (context) => {
   if (!created) throw new Error('Created round could not be read')
   const row = await getRound(context.env.tournament, tournament.id, created.id)
   if (!row) throw new Error('Created round could not be read')
+  await runAfterResponse(context, () => afterChange(context, context.env.tournament, { reevaluateQueue: true }))
   return context.json(
     {
       round: publicRound(
@@ -2328,9 +2345,7 @@ app.patch('/api/rounds/:id', async (context) => {
     )
   }
   await batch(context.env.tournament, statements)
-  if (gameTypeChanged && changedPlayType) {
-    await recomputeAndPersistAchievements(context.env.tournament, tournament.id)
-  }
+  await runAfterResponse(context, () => afterChange(context, context.env.tournament, { reevaluateQueue: true }))
   const updated = await getRound(context.env.tournament, tournament.id, roundId)
   if (!updated) throw new Error('Updated round could not be read')
   return context.json({
@@ -2374,7 +2389,7 @@ async function updateRoundLifecycle(
   if ((results[0]?.meta?.changes ?? 0) !== 1) {
     return context.json({ error: 'Round status changed. Reload and retry.' }, 409)
   }
-  await recomputeAndPersistAchievements(context.env.tournament, tournament.id)
+  await runAfterResponse(context, () => afterChange(context, context.env.tournament, { reevaluateQueue: true }))
   const updated = await getRound(context.env.tournament, tournament.id, roundId)
   if (!updated) throw new Error('Updated round could not be read')
   return context.json({
@@ -2441,6 +2456,7 @@ app.delete('/api/rounds/:id', async (context) => {
       .prepare('DELETE FROM rounds WHERE tournament_id = ? AND id = ?')
       .bind(tournament.id, roundId),
   ])
+  await runAfterResponse(context, () => afterChange(context, context.env.tournament, { reevaluateQueue: true }))
   return context.json({ deleted: true, roundNumber: round.round_number })
 })
 

@@ -275,6 +275,11 @@ export interface StateSnapshot {
   roundGroups: RoundGroupInfo[]
   results: ResultInfo[]
   jokers: JokerInfo[]
+  /**
+   * True when a tournament exists (also a Draft hidden from players) and comments are
+   * enabled. Use this (not tournament.commentsEnabled) on player pages.
+   */
+  commentsEnabled: boolean
   /** Newest first, at most 300. Empty when comments are off (except for the admin). */
   comments: CommentInfo[]
   achievements: AchievementInfo[]

@@ -340,3 +340,28 @@ export function appendCookie(
 ): void {
   context.header('Set-Cookie', value, { append: true })
 }
+
+/** pbkdf2$100000$<salt>$<hash>: PBKDF2-SHA256, 16-byte salt, 32-byte output, base64url without padding. */
+export async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16))
+  const key = await crypto.subtle.importKey('raw', cryptoBuffer(encoder.encode(password)), 'PBKDF2', false, [
+    'deriveBits',
+  ])
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: cryptoBuffer(salt), iterations: 100_000 },
+    key,
+    256,
+  )
+  return ['pbkdf2', '100000', base64UrlEncode(salt), base64UrlEncode(new Uint8Array(bits))].join('$')
+}
+
+/** Writes a new password hash and bumps <kind>_password_version, invalidating every session of that kind. */
+export async function storePassword(db: D1Database, kind: SessionPayload['kind'], password: string): Promise<void> {
+  const now = new Date().toISOString()
+  const upsert = `INSERT INTO app_config (config_key, config_value, updated_at) VALUES (?, ?, ?)
+                  ON CONFLICT(config_key) DO UPDATE SET config_value = excluded.config_value, updated_at = excluded.updated_at`
+  await db.batch([
+    db.prepare(upsert).bind(`${kind}_password_hash`, await hashPassword(password), now),
+    db.prepare(upsert).bind(`${kind}_password_version`, String(Date.now()), now),
+  ])
+}
