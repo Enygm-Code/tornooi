@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import './TimerPage.css';
+import './LegacyTimerPage.css';
 
 export type TimerMode = 'switch' | 'countdown' | 'stopwatch';
 export type TimerLanguage = 'en' | 'nl';
